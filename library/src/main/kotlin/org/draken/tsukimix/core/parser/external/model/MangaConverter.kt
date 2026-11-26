@@ -109,7 +109,7 @@ fun SManga.toManga(source: ExternalManga, fallbackUrl: String? = null, fallbackT
 	return Manga(
 		id = stableId(source.name, rawUrl.ifBlank { safeTitle }),
 		title = safeTitle,
-		altTitles = emptySet(),
+		altTitles = extractAltTitles(),
 		url = safeUrl.withMemo(memo),
 		publicUrl = publicUrl,
 		rating = RATING_UNKNOWN,
@@ -169,6 +169,26 @@ private fun SManga.safeTitle(fallback: String): String {
 
 private fun SManga.safeGenres(): List<String> {
 	return runCatching { getGenres().orEmpty() }.getOrDefault(emptyList())
+}
+
+private val ALT_TITLES_RE = Regex(
+	"""^\*{0,2}(?:alternative\s*(?:names?|titles?)|nombres?\s*alternativos?)\s*:?\*{0,2}\s*""",
+	setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE),
+)
+
+private fun SManga.extractAltTitles(): Set<String> {
+	val desc = runCatching { description }.getOrNull() ?: return emptySet()
+	val match = ALT_TITLES_RE.find(desc) ?: return emptySet()
+	val after = desc.substring(match.range.last + 1)
+	// markdown list items: "- Title" or "* Title"
+	val listItems = after.lines()
+		.takeWhile { it.trimStart().startsWith("- ") || it.trimStart().startsWith("* ") }
+		.map { it.trimStart().removePrefix("- ").removePrefix("* ").trim() }
+		.filter { it.isNotBlank() }
+	if (listItems.isNotEmpty()) return listItems.toCollection(LinkedHashSet())
+	// inline comma/semicolon separated
+	val inline = after.lines().firstOrNull()?.trim().orEmpty()
+	return inline.split(",", ";").map { it.trim() }.filter { it.isNotBlank() }.toCollection(LinkedHashSet())
 }
 
 private fun String.decodeMemo(): Pair<String, JsonObject> {
