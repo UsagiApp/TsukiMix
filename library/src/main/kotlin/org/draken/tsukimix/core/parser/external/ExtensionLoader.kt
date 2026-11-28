@@ -15,6 +15,7 @@ import eu.kanade.tachiyomi.util.lang.Hash
 import eu.kanade.tachiyomi.util.system.ChildFirstPathClassLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import org.draken.tsukimix.core.parser.external.model.TachiyomiExtensionInfo
 import org.draken.tsukimix.core.parser.external.model.MangaResult
 import org.draken.tsukimix.core.parser.external.model.contentTypeFromCatalog
@@ -91,7 +92,14 @@ class ExtensionLoader(
 			return buildLoggedError(pkgInfo.packageName, "Extension APK is unsigned")
 		}
 		val classLoader = try {
-			ChildFirstPathClassLoader(appInfo.sourceDir, appInfo.nativeLibraryDir, context.classLoader)
+			val compat = prepareCompatApk(context, File(appInfo.sourceDir), pkgInfo.packageName)
+			val dex = getDex(context, force = compat.needsUtilsDex)
+			val dexPath = if (dex?.exists() == true) {
+				"${compat.file.absolutePath}${File.pathSeparator}${dex.absolutePath}"
+			} else {
+				compat.file.absolutePath
+			}
+			ChildFirstPathClassLoader(dexPath, appInfo.nativeLibraryDir, context.classLoader)
 		} catch (t: Throwable) {
 			return buildLoggedError(pkgInfo.packageName, "Failed to create class loader", t)
 		}

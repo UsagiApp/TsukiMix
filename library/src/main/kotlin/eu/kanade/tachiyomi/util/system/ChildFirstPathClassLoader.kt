@@ -15,6 +15,19 @@ class ChildFirstPathClassLoader(
 	private val systemClassLoader: ClassLoader? = getSystemClassLoader()
 
 	override fun loadClass(name: String, resolve: Boolean): Class<*> {
+		if (name.startsWith("kotlinx.coroutines.") || name.startsWith("app.cash.quickjs.")) {
+			val hostCls = super.loadClass(name, false)
+			if (resolve) resolveClass(hostCls)
+			return hostCls
+		}
+		if (name.startsWith("java.")) {
+			val sysCls = runCatching { systemClassLoader?.loadClass(name) }.getOrNull()
+				?: findLoadedClass(name)
+				?: runCatching { findClass(name) }.getOrNull()
+				?: super.loadClass(name, false)
+			if (resolve) resolveClass(sysCls)
+			return sysCls
+		}
 		val loadedClass = findLoadedClass(name)?.takeIf { it.classLoader == this }
 			?: runCatching { findClass(name) }.getOrNull()
 			?: findLoadedClass(name)

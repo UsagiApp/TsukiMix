@@ -339,10 +339,11 @@ class NativeExtManager(
 		val isNsfw = (contentTypeFromManifest(meta) ?: artifact.contentType) == ContentType.HENTAI
 
 		fun getLoader(): DirectDexClassLoader {
-			val dex = getDex(appContext)
+			val compat = prepareCompatApk(appContext, file, pkg)
+			val dex = getDex(appContext, force = compat.needsUtilsDex)
 			val path = if (dex?.exists() == true) {
-				"${file.absolutePath}${File.pathSeparator}${dex.absolutePath}"
-			} else file.absolutePath
+				"${compat.file.absolutePath}${File.pathSeparator}${dex.absolutePath}"
+			} else compat.file.absolutePath
 			val opt = File(dexDir, pkg).also { it.mkdirs() }.path
 			return DirectDexClassLoader(path, opt, null, appContext.classLoader)
 		}
