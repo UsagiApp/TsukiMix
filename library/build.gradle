@@ -35,7 +35,8 @@ android {
 				"-Xcontext-parameters",
 				"-Xno-param-assertions",
 				"-Xno-call-assertions",
-				"-Xno-receiver-assertions"
+				"-Xno-receiver-assertions",
+				"-XXLanguage:+MultiDollarInterpolation"
 			)
 		}
 	}
@@ -46,9 +47,6 @@ android {
 
 	publishing {
 		singleVariant("release")
-	}
-	kotlinOptions {
-		freeCompilerArgs = ['-XXLanguage:+MultiDollarInterpolation']
 	}
 }
 
