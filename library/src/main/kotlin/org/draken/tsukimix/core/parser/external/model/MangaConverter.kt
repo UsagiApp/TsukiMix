@@ -20,10 +20,17 @@ import tsuki.model.MangaPage
 import tsuki.model.MangaState
 import tsuki.model.MangaTag
 import tsuki.model.RATING_UNKNOWN
+import tsuki.util.nl2br
 import java.util.Locale
 import java.util.zip.CRC32
 
 private const val MEMO_TAG = "#memo="
+private val MD_RULES = listOf(
+	Regex("""\*\*(.+?)\*\*""") to "<b>$1</b>",
+	Regex("""(?<![*\w])\*(?!\s)([^*\n]+?)\*(?![*\w])""") to "<i>$1</i>",
+	Regex("""\[([^]]+)]\((\S+?)\)""") to "<a href=\"$2\">$1</a>",
+	Regex("""^\s*[-*] """, RegexOption.MULTILINE) to "• ",
+)
 
 fun resolveBranch(source: ExternalManga, scanlator: String? = null): String? {
 	val lang =
@@ -124,7 +131,7 @@ fun SManga.toManga(source: ExternalManga, fallbackUrl: String? = null, fallbackT
 			runCatching { artist }.getOrNull(),
 		).filterTo(LinkedHashSet()) { it.isNotBlank() },
 		largeCoverUrl = runCatching { thumbnail_url }.getOrNull(),
-		description = runCatching { description }.getOrNull(),
+		description = runCatching { description }.getOrNull()?.toHtml(),
 		source = source,
 	)
 }
@@ -212,3 +219,5 @@ private fun String.decodeMemo(): Pair<String, JsonObject> {
 
 private fun String.withMemo(memo: JsonObject): String =
 	if (memo.isNotEmpty()) "${substringBefore(MEMO_TAG)}$MEMO_TAG$memo" else this
+
+private fun String.toHtml() = MD_RULES.fold(trim()) { s, (re, to) -> s.replace(re, to) }.nl2br()

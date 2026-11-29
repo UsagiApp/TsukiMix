@@ -91,7 +91,7 @@ class ExtensionLoader(
 		if (signatures.isEmpty()) {
 			return buildLoggedError(pkgInfo.packageName, "Extension APK is unsigned")
 		}
-		val classLoader = try {
+		fun createClassLoader(): ChildFirstPathClassLoader {
 			val compat = prepareCompatApk(context, File(appInfo.sourceDir), pkgInfo.packageName)
 			val dex = getDex(context, force = compat.needsUtilsDex)
 			val dexPath = if (dex?.exists() == true) {
@@ -99,12 +99,19 @@ class ExtensionLoader(
 			} else {
 				compat.file.absolutePath
 			}
-			ChildFirstPathClassLoader(dexPath, appInfo.nativeLibraryDir, context.classLoader)
+			return ChildFirstPathClassLoader(dexPath, appInfo.nativeLibraryDir, context.classLoader)
+		}
+		val classLoader = try {
+			createClassLoader()
 		} catch (t: Throwable) {
 			return buildLoggedError(pkgInfo.packageName, "Failed to create class loader", t)
 		}
 		val sources = try {
-			loadSources(pkgInfo.packageName, sourceClassNames, classLoader)
+			runCatching { loadSources(pkgInfo.packageName, sourceClassNames, classLoader) }
+				.recoverCatching { t ->
+					if (!checkDexError(t)) throw t
+					loadSources(pkgInfo.packageName, sourceClassNames, createClassLoader())
+				}.getOrThrow()
 		} catch (t: Throwable) {
 			return buildLoggedError(pkgInfo.packageName, "Failed to load sources", t)
 		}

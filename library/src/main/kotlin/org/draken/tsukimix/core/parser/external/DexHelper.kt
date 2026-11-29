@@ -74,20 +74,21 @@ internal fun prepareDex(input: File, output: File): Boolean = runCatching {
 }.getOrDefault(false)
 
 internal fun prepareCompatApk(context: Context, apk: File, pkg: String): CompatApkResult {
-	val downgrade035 = callDex
+	if (!callDex) return CompatApkResult(apk, false)
+	val lowSdk = Build.VERSION.SDK_INT < 26
 	val hostLoader = context.classLoader
 	val hostDesugared = isHostDesugared(hostLoader)
-	if (!downgrade035 && !hostDesugared) return CompatApkResult(apk, false)
+	if (!lowSdk && !hostDesugared) return CompatApkResult(apk, true)
 
-	val flags = (if (downgrade035) 1 else 0) or (if (hostDesugared) 2 else 0)
+	val flags = (if (lowSdk) 1 else 0) or (if (hostDesugared) 2 else 0)
 	val cacheDir = File(context.codeCacheDir, "tachiyomi-direct-dex/$pkg").also { it.mkdirs() }
 	val stem = "compat_v${COMPAT_VER}_${flags}_${apk.length()}_${apk.lastModified()}"
 	val okMarker = File(cacheDir, "$stem.ok")
-	if (okMarker.exists()) return CompatApkResult(apk, downgrade035)
+	if (okMarker.exists()) return CompatApkResult(apk, lowSdk)
 	val cachedPlain = File(cacheDir, "$stem.apk")
 	if (cachedPlain.exists() && cachedPlain.length() > 0L) {
 		makeReadOnly(cachedPlain)
-		return CompatApkResult(cachedPlain, downgrade035)
+		return CompatApkResult(cachedPlain, lowSdk)
 	}
 	val cachedUtils = File(cacheDir, "${stem}_u.apk")
 	if (cachedUtils.exists() && cachedUtils.length() > 0L) {
@@ -97,7 +98,7 @@ internal fun prepareCompatApk(context: Context, apk: File, pkg: String): CompatA
 
 	val tmp = File(cacheDir, "$stem.tmp")
 	var anyPatched = false
-	var needsUtils = downgrade035
+	var needsUtils = lowSdk
 	val ok = runCatching {
 		ZipFile(apk).use { zip ->
 			val patched = HashMap<String, ByteArray>()
@@ -105,11 +106,11 @@ internal fun prepareCompatApk(context: Context, apk: File, pkg: String): CompatA
 			zip.entries().asSequence().filter { it.name.matches(DEX_REGEX) }.forEach { entry ->
 				val raw = zip.getInputStream(entry).use { it.readBytes() }
 				val res = runCatching {
-					DexCompatPatcher.patch(raw, downgrade035) { clsDesc, name, params ->
+					DexCompatPatcher.patch(raw, lowSdk) { clsDesc, name, params ->
 						runCatching { resolveRedirect(hostLoader, ifaceCache, clsDesc, name, params) }.getOrNull()
 					}
 				}.getOrElse {
-					if (downgrade035) DexCompatPatcher.patch(raw, true) { _, _, _ -> null } else null
+					if (lowSdk) DexCompatPatcher.patch(raw, true) { _, _, _ -> null } else null
 				}
 				if (res != null) {
 					patched[entry.name] = res.bytes
@@ -157,7 +158,7 @@ internal fun prepareCompatApk(context: Context, apk: File, pkg: String): CompatA
 		runCatching { okMarker.createNewFile() }
 		return CompatApkResult(apk, needsUtils)
 	}
-	val dest = if (needsUtils && !downgrade035) cachedUtils else cachedPlain
+	val dest = if (needsUtils && !lowSdk) cachedUtils else cachedPlain
 	if (!tmp.renameTo(dest)) {
 		tmp.delete()
 		return CompatApkResult(apk, needsUtils)
