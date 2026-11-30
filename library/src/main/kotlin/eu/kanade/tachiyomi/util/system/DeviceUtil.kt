@@ -7,7 +7,6 @@ import android.os.Build
 import androidx.core.content.getSystemService
 
 object DeviceUtil {
-
 	val isMiui: Boolean by lazy {
 		getSystemProperty("ro.miui.ui.version.name")?.isNotEmpty() ?: false
 	}
@@ -26,28 +25,31 @@ object DeviceUtil {
 
 	val oneUiVersion: Double? by lazy {
 		runCatching {
-			val version = Build.VERSION::class.java
-				.getDeclaredField("SEM_PLATFORM_INT")
-				.getInt(null) - 90000
+			val version =
+				Build.VERSION::class.java
+					.getDeclaredField("SEM_PLATFORM_INT")
+					.getInt(null) - 90000
 			if (version < 0) 1.0 else "${version / 10000}.${version % 10000 / 100}".toDouble()
 		}.getOrNull()
 	}
 
-	val invalidDefaultBrowsers = listOf(
-		"android",
-		"com.hihonor.android.internal.app",
-		"com.huawei.android.internal.app",
-		"com.zui.resolver",
-		"com.transsion.resolver",
-		"com.android.intentresolver",
-	)
+	val invalidDefaultBrowsers =
+		listOf(
+			"android",
+			"com.hihonor.android.internal.app",
+			"com.huawei.android.internal.app",
+			"com.zui.resolver",
+			"com.transsion.resolver",
+			"com.android.intentresolver",
+		)
 
 	@SuppressLint("PrivateApi")
 	fun isMiuiOptimizationDisabled(): Boolean {
 		val sysProp = getSystemProperty("persist.sys.miui_optimization")
 		if (sysProp == "0" || sysProp == "false") return true
 		return runCatching {
-			Class.forName("android.miui.AppOpsUtils")
+			Class
+				.forName("android.miui.AppOpsUtils")
 				.getDeclaredMethod("isXOptMode")
 				.invoke(null) as Boolean
 		}.getOrDefault(false)
@@ -60,9 +62,11 @@ object DeviceUtil {
 	}
 
 	@SuppressLint("PrivateApi")
-	private fun getSystemProperty(key: String): String? = runCatching {
-		Class.forName("android.os.SystemProperties")
-			.getDeclaredMethod("get", String::class.java)
-			.invoke(null, key) as String
-	}.getOrNull()
+	private fun getSystemProperty(key: String): String? =
+		runCatching {
+			Class
+				.forName("android.os.SystemProperties")
+				.getDeclaredMethod("get", String::class.java)
+				.invoke(null, key) as String
+		}.getOrNull()
 }

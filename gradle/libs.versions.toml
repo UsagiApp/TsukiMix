@@ -12,6 +12,7 @@ okio = "3.17.0"
 preference = "1.2.1"
 rxjava = "1.3.8"
 serialization = "1.11.0"
+spotless = "8.12.0"
 tsuki = "1.0.5"
 
 [libraries]
@@ -36,3 +37,4 @@ tsuki = { module = "com.github.UsagiApp:Tsuki", version.ref = "tsuki" }
 android-library = { id = "com.android.library", version.ref = "gradle" }
 kotlin = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlinx-serizliation = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

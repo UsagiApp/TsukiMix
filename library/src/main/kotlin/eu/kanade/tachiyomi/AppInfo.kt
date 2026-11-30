@@ -9,12 +9,16 @@ object AppInfo {
 	private var versionCode: Int = 0
 	private var versionName: String = ""
 
-	fun initialize(versionCode: Int, versionName: String) {
+	fun initialize(
+		versionCode: Int,
+		versionName: String,
+	) {
 		this.versionCode = versionCode
 		this.versionName = versionName
 	}
 
 	fun getVersionCode(): Int = versionCode
+
 	fun getVersionName(): String = versionName
 
 	/**
@@ -22,13 +26,14 @@ object AppInfo {
 	 *
 	 * @since extension-lib 1.5
 	 */
-	fun getSupportedImageMimeTypes(): List<String> = listOf(
-		"image/jpeg",
-		"image/png",
-		"image/gif",
-		"image/webp",
-		"image/avif",
-		"image/jxl",
-		"image/heif",
-	)
+	fun getSupportedImageMimeTypes(): List<String> =
+		listOf(
+			"image/jpeg",
+			"image/png",
+			"image/gif",
+			"image/webp",
+			"image/avif",
+			"image/jxl",
+			"image/heif",
+		)
 }

@@ -5,9 +5,8 @@ import okhttp3.Response
 import java.io.IOException
 
 class UncaughtExceptionInterceptor : Interceptor {
-
-	override fun intercept(chain: Interceptor.Chain): Response {
-		return try {
+	override fun intercept(chain: Interceptor.Chain): Response =
+		try {
 			chain.proceed(chain.request())
 		} catch (e: Throwable) {
 			if (e is IOException) {
@@ -15,5 +14,4 @@ class UncaughtExceptionInterceptor : Interceptor {
 			}
 			throw IOException(e)
 		}
-	}
 }

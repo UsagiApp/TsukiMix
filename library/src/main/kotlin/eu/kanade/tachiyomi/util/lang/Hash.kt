@@ -3,21 +3,37 @@ package eu.kanade.tachiyomi.util.lang
 import java.security.MessageDigest
 
 object Hash {
+	private val chars =
+		charArrayOf(
+			'0',
+			'1',
+			'2',
+			'3',
+			'4',
+			'5',
+			'6',
+			'7',
+			'8',
+			'9',
+			'a',
+			'b',
+			'c',
+			'd',
+			'e',
+			'f',
+		)
 
-	private val chars = charArrayOf(
-		'0', '1', '2', '3', '4', '5', '6', '7',
-		'8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
-	)
-
-	fun sha256(bytes: ByteArray): String = encodeHex(
-		MessageDigest.getInstance("SHA-256").digest(bytes),
-	)
+	fun sha256(bytes: ByteArray): String =
+		encodeHex(
+			MessageDigest.getInstance("SHA-256").digest(bytes),
+		)
 
 	fun sha256(string: String): String = sha256(string.toByteArray())
 
-	fun md5(bytes: ByteArray): String = encodeHex(
-		MessageDigest.getInstance("MD5").digest(bytes),
-	)
+	fun md5(bytes: ByteArray): String =
+		encodeHex(
+			MessageDigest.getInstance("MD5").digest(bytes),
+		)
 
 	fun md5(string: String): String = md5(string.toByteArray())
 

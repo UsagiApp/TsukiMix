@@ -18,7 +18,9 @@ abstract class ParsedHttpSource : HttpSource() {
 	}
 
 	protected abstract fun popularMangaSelector(): String
+
 	protected abstract fun popularMangaFromElement(element: Element): SManga
+
 	protected abstract fun popularMangaNextPageSelector(): String?
 
 	override fun searchMangaParse(response: Response): MangasPage {
@@ -29,7 +31,9 @@ abstract class ParsedHttpSource : HttpSource() {
 	}
 
 	protected abstract fun searchMangaSelector(): String
+
 	protected abstract fun searchMangaFromElement(element: Element): SManga
+
 	protected abstract fun searchMangaNextPageSelector(): String?
 
 	override fun latestUpdatesParse(response: Response): MangasPage {
@@ -40,10 +44,13 @@ abstract class ParsedHttpSource : HttpSource() {
 	}
 
 	protected abstract fun latestUpdatesSelector(): String
+
 	protected abstract fun latestUpdatesFromElement(element: Element): SManga
+
 	protected abstract fun latestUpdatesNextPageSelector(): String?
 
 	override fun mangaDetailsParse(response: Response): SManga = mangaDetailsParse(response.asJsoup())
+
 	protected abstract fun mangaDetailsParse(document: Document): SManga
 
 	override fun chapterListParse(response: Response): List<SChapter> {
@@ -52,11 +59,14 @@ abstract class ParsedHttpSource : HttpSource() {
 	}
 
 	protected abstract fun chapterListSelector(): String
+
 	protected abstract fun chapterFromElement(element: Element): SChapter
 
 	override fun pageListParse(response: Response): List<Page> = pageListParse(response.asJsoup())
+
 	protected abstract fun pageListParse(document: Document): List<Page>
 
 	override fun imageUrlParse(response: Response): String = imageUrlParse(response.asJsoup())
+
 	protected abstract fun imageUrlParse(document: Document): String
 }

@@ -8,6 +8,8 @@ import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.decodeFromByteArray
@@ -24,6 +26,7 @@ import org.json.JSONObject
 import tsuki.network.UserAgents
 import java.io.File
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 
@@ -61,10 +64,10 @@ class ExtensionProvider(
 		if (pair != null) {
 			val owner = pair.first
 			val repo = pair.second.removeSuffix("-source").removeSuffix("-sources")
-			return "$owner/$repo".lowercase()
+			return "$owner/$repo".lowercase(Locale.ROOT)
 		}
 		val raw = input.trim().removeSuffix("/")
-		return normalizeUrl(raw)?.lowercase() ?: raw.lowercase()
+		return (normalizeUrl(raw) ?: raw).lowercase(Locale.ROOT)
 	}
 
 	fun repositoryName(input: String): String? {
@@ -161,7 +164,7 @@ class ExtensionProvider(
 	}
 
 	suspend fun loadSavedCached(): List<ExtArtifact> =
-		withContext(Dispatchers.IO) {
+		runInterruptible(Dispatchers.IO) {
 			val ignored = prefs.getStringSet("ignored_packages", emptySet()).orEmpty()
 			getSavedRepositories()
 				.flatMap(::readCachedArtifacts)
@@ -169,29 +172,37 @@ class ExtensionProvider(
 		}
 
 	suspend fun loadSaved(): List<ExtArtifact> =
-		withContext(Dispatchers.IO) {
+		withContext(Dispatchers.Default) {
 			val ignored = prefs.getStringSet("ignored_packages", emptySet()).orEmpty()
 			getSavedRepositories()
-				.flatMap { url -> load(url).ifEmpty { readCachedArtifacts(url) } }
-				.filterNot { it.packageName in ignored }
+				.flatMap { url ->
+					ensureActive()
+					load(url).ifEmpty { runInterruptible(Dispatchers.IO) { readCachedArtifacts(url) } }
+				}.filterNot { it.packageName in ignored }
 		}
 
 	suspend fun load(input: String): List<ExtArtifact> =
-		withContext(Dispatchers.IO) {
+		withContext(Dispatchers.Default) {
 			val urls = candidateUrls(input)
 			if (urls.isEmpty()) {
 				lastLoadError = "Invalid repository URL"
 				return@withContext emptyList()
 			}
 			for (batch in urls.chunked(4)) {
-				val deferreds = batch.map { url -> async { fetchAndParse(url, input) } }
-				val results = deferreds.awaitAll()
+				ensureActive()
+				val results =
+					batch
+						.map { url ->
+							async { runInterruptible(Dispatchers.IO) { fetchAndParse(url, input) } }
+						}.awaitAll()
 				val result = results.firstOrNull { it.isNotEmpty() && !isDummyCatalog(it) }
 				if (result != null) {
-					writeCachedArtifacts(input, result)
-					val normalized = normalizeUrl(input)
-					if (normalized != null && normalized != input) {
-						writeCachedArtifacts(normalized, result)
+					runInterruptible(Dispatchers.IO) {
+						writeCachedArtifacts(input, result)
+						val normalized = normalizeUrl(input)
+						if (normalized != null && normalized != input) {
+							writeCachedArtifacts(normalized, result)
+						}
 					}
 					lastLoadError = null
 					return@withContext result
@@ -248,6 +259,8 @@ class ExtensionProvider(
 									client.newCall(req).execute().use { compRes ->
 										if (compRes.isSuccessful) parse(compUrl, decodeBody(compUrl, compRes.body.string())) else emptyList()
 									}
+								}.onFailure {
+									if (it is InterruptedException) throw it
 								}.getOrDefault(emptyList())
 							if (companionResult.isNotEmpty() && !isDummyCatalog(companionResult)) return@use companionResult
 						}
@@ -255,6 +268,8 @@ class ExtensionProvider(
 				}
 				parse(url, body)
 			}
+		}.onFailure {
+			if (it is InterruptedException) throw it
 		}.getOrDefault(emptyList())
 	}
 
@@ -263,8 +278,14 @@ class ExtensionProvider(
 			artifacts.all { it.name.contains("Outdated App", true) || it.name.contains("Update to Mihon", true) }
 
 	private fun cacheFile(url: String): File {
-		val hash = MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
-		return File(cacheDir, "$hash.json")
+		val digest = MessageDigest.getInstance("SHA-256").digest(url.toByteArray())
+		val hex = CharArray(digest.size * 2)
+		for (i in digest.indices) {
+			val v = digest[i].toInt() and 0xFF
+			hex[i * 2] = HEX_CHARS[v ushr 4]
+			hex[i * 2 + 1] = HEX_CHARS[v and 0x0F]
+		}
+		return File(cacheDir, "${String(hex)}.json")
 	}
 
 	private fun writeCachedArtifacts(
@@ -588,8 +609,8 @@ class ExtensionProvider(
 	): List<ExtArtifact> =
 		runCatching {
 			if (depth > 3) return@runCatching emptyList()
-			val bytes = bytes.gunzip()
-			val index = runCatching { ProtoBuf.decodeFromByteArray<IndexPb>(bytes) }.getOrNull()
+			val payload = bytes.gunzip()
+			val index = runCatching { ProtoBuf.decodeFromByteArray<IndexPb>(payload) }.getOrNull()
 			index?.name?.takeIf { it.isNotBlank() }?.let { name ->
 				input?.let { setRepositoryName(it, name) }
 				setRepositoryName(repo, name)
@@ -616,7 +637,7 @@ class ExtensionProvider(
 			}
 			val extensions =
 				index?.extensionList?.extensions ?: runCatching {
-					ProtoBuf.decodeFromByteArray<ExtensionListPb>(bytes).extensions
+					ProtoBuf.decodeFromByteArray<ExtensionListPb>(payload).extensions
 				}.getOrNull() ?: emptyList()
 			extensions.mapNotNullTo(ArrayList(extensions.size)) { ext ->
 				val pkg = ext.packageName ?: return@mapNotNullTo null
@@ -654,6 +675,7 @@ class ExtensionProvider(
 		}.getOrDefault(emptyList())
 
 	private companion object {
+		const val HEX_CHARS = "0123456789abcdef"
 		val GITHUB_REGEX = Regex("(?i)^https?://(?:www\\.)?github\\.com/([^/]+)/([^/]+?)(?:/.*)?$")
 		val RAW_GH_REGEX = Regex("(?i)^https?://raw\\.githubusercontent\\.com/([^/]+)/([^/]+?)(?:/.*)?$")
 		val JSDELIVR_GH_REGEX = Regex("(?i)^https?://cdn\\.jsdelivr\\.net/gh/([^/]+)/([^/@]+?)(?:[@/].*)?$")

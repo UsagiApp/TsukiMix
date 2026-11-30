@@ -6,13 +6,14 @@ import okhttp3.CookieJar
 import okhttp3.HttpUrl
 
 class AndroidCookieJar : CookieJar {
+	private val manager by lazy { CookieManager.getInstance() }
 
-	private val manager = CookieManager.getInstance()
-
-	override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+	override fun saveFromResponse(
+		url: HttpUrl,
+		cookies: List<Cookie>,
+	) {
 		val urlString = url.toString()
 		cookies.forEach { manager.setCookie(urlString, it.toString()) }
-		manager.flush()
 	}
 
 	override fun loadForRequest(url: HttpUrl): List<Cookie> = get(url)
@@ -26,14 +27,20 @@ class AndroidCookieJar : CookieJar {
 		}
 	}
 
-	fun remove(url: HttpUrl, cookieNames: List<String>? = null, maxAge: Int = -1): Int {
+	fun remove(
+		url: HttpUrl,
+		cookieNames: List<String>? = null,
+		maxAge: Int = -1,
+	): Int {
 		val urlString = url.toString()
 		val cookies = manager.getCookie(urlString) ?: return 0
-		val count = cookies.split(";")
-			.map { it.substringBefore("=").trim() }
-			.filter { cookieNames == null || it in cookieNames }
-			.onEach { manager.setCookie(urlString, "$it=;Max-Age=$maxAge") }
-			.count()
+		val count =
+			cookies
+				.split(";")
+				.map { it.substringBefore("=").trim() }
+				.filter { cookieNames == null || it in cookieNames }
+				.onEach { manager.setCookie(urlString, "$it=;Max-Age=$maxAge") }
+				.count()
 		if (count > 0) manager.flush()
 		return count
 	}

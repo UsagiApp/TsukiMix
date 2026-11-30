@@ -31,19 +31,30 @@ open class Page(
 			_progressFlow.value = value
 		}
 
-	override fun update(bytesRead: Long, contentLength: Long, done: Boolean) {
-		progress = if (contentLength > 0) {
-			(100 * bytesRead / contentLength).toInt()
-		} else {
-			-1
-		}
+	override fun update(
+		bytesRead: Long,
+		contentLength: Long,
+		done: Boolean,
+	) {
+		progress =
+			if (contentLength > 0) {
+				(100 * bytesRead / contentLength).toInt()
+			} else {
+				-1
+			}
 	}
 
 	sealed interface State {
 		data object Queue : State
+
 		data object LoadPage : State
+
 		data object DownloadImage : State
+
 		data object Ready : State
-		data class Error(val error: Throwable) : State
+
+		data class Error(
+			val error: Throwable,
+		) : State
 	}
 }

@@ -1,3 +1,5 @@
+@file:Suppress("unused")
+
 package eu.kanade.tachiyomi.util.system
 
 import android.annotation.SuppressLint
@@ -17,28 +19,31 @@ object WebViewUtil {
 
 	const val MINIMUM_WEBVIEW_VERSION = 109
 
-	fun getInferredUserAgent(context: Context): String {
-		return WebView(context)
+	fun getInferredUserAgent(context: Context): String =
+		WebView(context)
 			.getDefaultUserAgentString()
 			.replace("; Android .*?\\)".toRegex(), "; Android 16; K)")
 			.replace("Version/.* Chrome/".toRegex(), "Chrome/")
 			.replace("wv", "")
-	}
 
 	fun getVersion(context: Context): String {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
 			return ""
 		}
 		val webView = WebView.getCurrentWebViewPackage() ?: return ""
-		val label = webView.applicationInfo?.loadLabel(context.packageManager)?.toString().orEmpty()
+		val label =
+			webView.applicationInfo
+				?.loadLabel(context.packageManager)
+				?.toString()
+				.orEmpty()
 		return "$label ${webView.versionName}"
 	}
 
-	fun supportsWebView(context: Context): Boolean {
-		return runCatching { CookieManager.getInstance() }.isSuccess &&
+	fun supportsWebView(context: Context): Boolean =
+		runCatching { CookieManager.getInstance() }.isSuccess &&
 			context.packageManager.hasSystemFeature(PackageManager.FEATURE_WEBVIEW)
-	}
 
+	@SuppressLint("QueryPermissionsNeeded")
 	fun spoofedPackageName(context: Context): String {
 		val pm = context.packageManager
 		return runCatching { pm.getPackageInfo(CHROME_PACKAGE, 0).packageName }
@@ -50,11 +55,12 @@ object WebViewUtil {
 
 fun WebView.isOutdated(): Boolean = getWebViewMajorVersion() < WebViewUtil.MINIMUM_WEBVIEW_VERSION
 
-suspend fun WebView.getHtml(): String = suspendCancellableCoroutine { continuation ->
-	evaluateJavascript("document.documentElement.outerHTML") { html ->
-		continuation.resume(html)
+suspend fun WebView.getHtml(): String =
+	suspendCancellableCoroutine { continuation ->
+		evaluateJavascript("document.documentElement.outerHTML") { html ->
+			continuation.resume(html)
+		}
 	}
-}
 
 @SuppressLint("SetJavaScriptEnabled")
 fun WebView.setDefaultSettings() {

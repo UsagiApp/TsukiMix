@@ -9,18 +9,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.draken.tsukimix.core.parser.external.model.MangaResult
 import org.draken.tsukimix.core.parser.external.model.Manga
-import java.lang.ref.WeakReference
+import org.draken.tsukimix.core.parser.external.model.MangaResult
 import tsuki.model.ContentType
+import java.lang.ref.WeakReference
+import java.util.concurrent.ConcurrentHashMap
 
 class ExtensionManager(
 	private val context: Context,
 	private val loader: ExtensionLoader,
 ) {
 	private val refreshMutex = Mutex()
-	private val sourcesById = HashMap<Long, Manga>()
-	private val sourcesByName = HashMap<String, Manga>()
+	private val sourcesById = ConcurrentHashMap<Long, Manga>()
+	private val sourcesByName = ConcurrentHashMap<String, Manga>()
 	private val resolver = ExtensionLangResolver(context)
 
 	private val _installedExtensions = MutableStateFlow<List<MangaResult.Success>>(emptyList())
@@ -71,35 +72,36 @@ class ExtensionManager(
 
 	fun getSourceById(sourceId: Long): Manga? = sourcesById[sourceId]
 
-	fun getSourceByName(name: String): Manga? {
-		return sourcesByName[name]
-			?: name.removePrefix("EXTERNAL_").substringBefore(':').toLongOrNull()?.let(sourcesById::get)
-	}
+	fun getSourceByName(name: String): Manga? =
+		sourcesByName[name]
+			?: name
+				.removePrefix("EXTERNAL_")
+				.substringBefore(':')
+				.toLongOrNull()
+				?.let(sourcesById::get)
 
 	fun getSources(): List<Manga> = sourcesById.values.toList()
 
 	fun getActiveSources(): List<Manga> = resolver.selectActive(_sources.value)
 
-	fun getLanguage(source: Manga): List<Manga> {
-		return resolver.getVariants(source, _sources.value)
-	}
+	fun getLanguage(source: Manga): List<Manga> = resolver.getVariants(source, _sources.value)
 
-	fun getActiveLanguage(source: Manga): String? {
-		return resolver.getActiveLanguage(source, _sources.value)
-	}
+	fun getActiveLanguage(source: Manga): String? = resolver.getActiveLanguage(source, _sources.value)
 
-	fun setActiveLanguage(source: Manga, language: String) {
+	fun setActiveLanguage(
+		source: Manga,
+		language: String,
+	) {
 		resolver.setActiveLanguage(source, language)
 	}
 
-	fun resolve(source: Manga): Manga {
-		return resolver.resolve(source, _sources.value)
-	}
+	fun resolve(source: Manga): Manga = resolver.resolve(source, _sources.value)
 
 	fun refresh(source: Manga): Manga {
-		val result = runCatching {
-			kotlinx.coroutines.runBlocking { loader.loadExtension(context, source.pkgName) }
-		}.getOrNull()
+		val result =
+			runCatching {
+				loader.loadExtensionSync(context, source.pkgName)
+			}.getOrNull()
 		if (result is MangaResult.Success) {
 			result.catalogueSources.firstOrNull { it.id == source.sourceId }?.let { new ->
 				val updated = source.copy(catalogueSource = new)
@@ -111,32 +113,36 @@ class ExtensionManager(
 		return source
 	}
 
-	fun getSourcesByLanguage(): Map<String, List<CatalogueSource>> {
-		return _installedExtensions.value
+	fun getSourcesByLanguage(): Map<String, List<CatalogueSource>> =
+		_installedExtensions.value
 			.flatMap { it.catalogueSources }
 			.groupBy { it.lang }
-	}
 
 	private fun publish(successes: List<MangaResult.Success>) {
-		val wrapped = successes.flatMap { success ->
-			val counts = success.catalogueSources.groupingBy { it.name }.eachCount()
-			success.catalogueSources.map { source ->
-				Manga(
-					catalogueSource = source,
-					pkgName = success.pkgName,
-					contentType = if (success.isNsfw) ContentType.HENTAI else ContentType.MANGA,
-					hasLanguageSuffix = (counts[source.name] ?: 0) > 1,
-					extName = success.appName,
-					isPreInstalled = true,
-				)
+		val wrapped =
+			successes.flatMap { success ->
+				val counts = success.catalogueSources.groupingBy { it.name }.eachCount()
+				success.catalogueSources.map { source ->
+					Manga(
+						catalogueSource = source,
+						pkgName = success.pkgName,
+						contentType = if (success.isNsfw) ContentType.HENTAI else ContentType.MANGA,
+						hasLanguageSuffix = (counts[source.name] ?: 0) > 1,
+						extName = success.appName,
+						isPreInstalled = true,
+					)
+				}
 			}
-		}
-		sourcesById.clear()
-		sourcesByName.clear()
+		val ids = HashSet<Long>(wrapped.size)
+		val names = HashSet<String>(wrapped.size)
 		wrapped.forEach {
 			sourcesById[it.sourceId] = it
 			sourcesByName[it.name] = it
+			ids.add(it.sourceId)
+			names.add(it.name)
 		}
+		sourcesById.keys.retainAll(ids)
+		sourcesByName.keys.retainAll(names)
 		_sources.value = wrapped
 	}
 

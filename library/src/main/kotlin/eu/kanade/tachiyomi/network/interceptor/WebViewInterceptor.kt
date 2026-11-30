@@ -19,7 +19,6 @@ abstract class WebViewInterceptor(
 	private val context: Context,
 	private val defaultUserAgentProvider: () -> String,
 ) : Interceptor {
-
 	private val initWebView by lazy {
 		if (DeviceUtil.isMiui || (Build.VERSION.SDK_INT == Build.VERSION_CODES.S && DeviceUtil.isSamsung)) {
 			return@lazy
@@ -29,7 +28,11 @@ abstract class WebViewInterceptor(
 
 	abstract fun shouldIntercept(response: Response): Boolean
 
-	abstract fun intercept(chain: Interceptor.Chain, request: Request, response: Response): Response
+	abstract fun intercept(
+		chain: Interceptor.Chain,
+		request: Request,
+		response: Response,
+	): Response
 
 	override fun intercept(chain: Interceptor.Chain): Response {
 		val request = chain.request()
@@ -41,26 +44,27 @@ abstract class WebViewInterceptor(
 		return intercept(chain, request, response)
 	}
 
-	fun parseHeaders(headers: Headers): Map<String, String> {
-		return headers
+	fun parseHeaders(headers: Headers): Map<String, String> =
+		headers
 			.filter { (name, value) -> isRequestHeaderSafe(name, value) }
 			.groupBy(keySelector = { (name, _) -> name }) { (_, value) -> value }
 			.mapValues { it.value.getOrNull(0).orEmpty() }
-	}
 
 	fun CountDownLatch.awaitFor30Seconds() {
 		await(30, TimeUnit.SECONDS)
 	}
 
-	fun createWebView(request: Request): WebView {
-		return WebView(context).apply {
+	fun createWebView(request: Request): WebView =
+		WebView(context).apply {
 			setDefaultSettings()
 			settings.userAgentString = request.header("User-Agent") ?: defaultUserAgentProvider()
 		}
-	}
 }
 
-private fun isRequestHeaderSafe(rawName: String, rawValue: String): Boolean {
+private fun isRequestHeaderSafe(
+	rawName: String,
+	rawValue: String,
+): Boolean {
 	val name = rawName.lowercase(Locale.ENGLISH)
 	val value = rawValue.lowercase(Locale.ENGLISH)
 	if (name in unsafeHeaderNames || name.startsWith("proxy-")) return false
@@ -68,14 +72,15 @@ private fun isRequestHeaderSafe(rawName: String, rawValue: String): Boolean {
 	return true
 }
 
-private val unsafeHeaderNames = listOf(
-	"content-length",
-	"host",
-	"trailer",
-	"te",
-	"upgrade",
-	"cookie2",
-	"keep-alive",
-	"transfer-encoding",
-	"set-cookie",
-)
+private val unsafeHeaderNames =
+	listOf(
+		"content-length",
+		"host",
+		"trailer",
+		"te",
+		"upgrade",
+		"cookie2",
+		"keep-alive",
+		"transfer-encoding",
+		"set-cookie",
+	)

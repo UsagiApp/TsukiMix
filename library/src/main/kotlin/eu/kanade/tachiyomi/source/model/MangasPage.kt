@@ -1,6 +1,9 @@
 package eu.kanade.tachiyomi.source.model
 
-class MangasPage(val mangas: List<SManga>, val hasNextPage: Boolean) {
+class MangasPage(
+	val mangas: List<SManga>,
+	val hasNextPage: Boolean,
+) {
 	@Deprecated("MangasPage is now a regular class")
 	operator fun component1(): List<SManga> = mangas
 

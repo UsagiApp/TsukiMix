@@ -4,6 +4,7 @@
 -keep class app.cash.quickjs.** { *; }
 -keepclassmembers class app.cash.quickjs.** { *; }
 -keep class kotlinx.coroutines.** { public protected *; }
+-keep class org.draken.tsukimix.core.parser.external.CompatCryptoProvider$* { public <init>(); }
 
 -keep class kotlinx.serialization.** { *; }
 -keep interface kotlinx.serialization.** { *; }

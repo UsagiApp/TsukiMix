@@ -6,7 +6,6 @@ import javax.microedition.khronos.egl.EGLContext
 import kotlin.math.max
 
 object GLUtil {
-
 	val DEVICE_TEXTURE_LIMIT: Int by lazy {
 		val egl = EGLContext.getEGL() as EGL10
 		val display = egl.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY)

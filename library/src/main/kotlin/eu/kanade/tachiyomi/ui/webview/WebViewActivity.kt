@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.ui.webview
 
 import android.app.Activity
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.core.net.toUri
 
@@ -14,16 +13,16 @@ import androidx.core.net.toUri
  * restores Mihon's class/intent contract without adding or changing any normal application UI.
  */
 class WebViewActivity : Activity() {
-
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		val url = intent?.getStringExtra(URL_KEY)
 		if (!url.isNullOrBlank()) {
-			val browserIntent = Intent().apply {
-				setClassName(packageName, "org.draken.usagi.browser.BrowserActivity")
-				data = url.toUri()
-				putExtra("title", intent?.getStringExtra(TITLE_KEY))
-			}
+			val browserIntent =
+				Intent().apply {
+					setClassName(packageName, "org.draken.usagi.browser.BrowserActivity")
+					data = url.toUri()
+					putExtra("title", intent?.getStringExtra(TITLE_KEY))
+				}
 			startActivity(browserIntent)
 		}
 		finish()

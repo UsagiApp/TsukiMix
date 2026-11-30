@@ -26,7 +26,6 @@ private const val APP_PREF = "org.draken.usagi.settings.utils.AutoCompleteTextVi
 private const val DEF_PROVIDER = "org.draken.usagi.settings.utils.EditTextDefaultSummaryProvider"
 
 object ExtensionSourceSettings {
-
 	const val KEY_DOMAIN = "domain"
 	const val KEY_OVERRIDE_BASE_URL = "overrideBaseUrl"
 	const val KEY_USER_AGENT = "user_agent"
@@ -34,24 +33,27 @@ object ExtensionSourceSettings {
 	private const val KEY_SLOWDOWN = "slowdown"
 	private val SOURCE_REGEX = "[^a-zA-Z0-9]".toRegex()
 
-	private fun prefsName(source: Manga): String {
-		return source.name.substringAfter(':').replace(SOURCE_REGEX, "_") + "_settings"
-	}
+	private fun prefsName(source: Manga): String = source.name.substringAfter(':').replace(SOURCE_REGEX, "_") + "_settings"
 
-	private fun isValidDomain(value: String): Boolean = runCatching {
-		require(value.isNotEmpty())
-		val parts = value.split(':')
-		require(parts.size <= 2)
-		val urlBuilder = HttpUrl.Builder()
-		urlBuilder.host(parts.first())
-		if (parts.size == 2) {
-			urlBuilder.port(parts[1].toInt())
-		}
-	}.isSuccess
+	private fun isValidDomain(value: String): Boolean =
+		runCatching {
+			require(value.isNotEmpty())
+			val parts = value.split(':')
+			require(parts.size <= 2)
+			val urlBuilder = HttpUrl.Builder()
+			urlBuilder.host(parts.first())
+			if (parts.size == 2) {
+				urlBuilder.port(parts[1].toInt())
+			}
+		}.isSuccess
 
-	fun preferences(context: Context, source: Manga): SharedPreferences {
-		val configurableSource = source.catalogueSource as? ConfigurableSource
-			?: return context.getSharedPreferences(prefsName(source), Context.MODE_PRIVATE)
+	fun preferences(
+		context: Context,
+		source: Manga,
+	): SharedPreferences {
+		val configurableSource =
+			source.catalogueSource as? ConfigurableSource
+				?: return context.getSharedPreferences(prefsName(source), Context.MODE_PRIVATE)
 		return try {
 			configurableSource.getSourcePreferences()
 		} catch (_: AbstractMethodError) {
@@ -61,13 +63,24 @@ object ExtensionSourceSettings {
 		}
 	}
 
-	fun browserUrl(context: Context, source: Manga): String? {
+	fun browserUrl(
+		context: Context,
+		source: Manga,
+	): String? {
 		val httpSource = source.catalogueSource as? HttpSource ?: return null
 		val domain = domain(context, source) ?: return httpSource.baseUrl
-		return httpSource.baseUrl.toUri().buildUpon().authority(domain).build().toString()
+		return httpSource.baseUrl
+			.toUri()
+			.buildUpon()
+			.authority(domain)
+			.build()
+			.toString()
 	}
 
-	fun refreshDomainOverride(context: Context, source: Manga) {
+	fun refreshDomainOverride(
+		context: Context,
+		source: Manga,
+	) {
 		refreshUa(context, source)
 		val httpSource = source.catalogueSource as? HttpSource ?: return
 		val prefs = preferences(context, source)
@@ -84,7 +97,10 @@ object ExtensionSourceSettings {
 		TachiyomiDomainOverrides.set(baseHost, domain)
 	}
 
-	fun mergeDomainPreference(context: Context, source: Manga) {
+	fun mergeDomainPreference(
+		context: Context,
+		source: Manga,
+	) {
 		val prefs = preferences(context, source)
 		if (!prefs.contains(KEY_DOMAIN)) {
 			val current = prefs.getString(KEY_OVERRIDE_BASE_URL, null)?.toHttpUrlOrNull()
@@ -96,25 +112,34 @@ object ExtensionSourceSettings {
 		refreshDomainOverride(context, source)
 	}
 
-	fun isSlowdownEnabled(context: Context, source: Manga): Boolean {
-		return preferences(context, source).getBoolean(KEY_SLOWDOWN, false)
-	}
+	fun isSlowdownEnabled(
+		context: Context,
+		source: Manga,
+	): Boolean = preferences(context, source).getBoolean(KEY_SLOWDOWN, false)
 
-	private fun domain(context: Context, source: Manga): String? {
-		return domain(preferences(context, source))
-	}
+	private fun domain(
+		context: Context,
+		source: Manga,
+	): String? = domain(preferences(context, source))
 
-	private fun domain(prefs: SharedPreferences): String? {
-		return prefs.getString(KEY_DOMAIN, null)
+	private fun domain(prefs: SharedPreferences): String? =
+		prefs
+			.getString(KEY_DOMAIN, null)
 			?.trim()
 			?.removePrefix("https://")
 			?.removePrefix("http://")
 			?.substringBefore('/')
 			?.takeIf { isValidDomain(it) }
-	}
 
 	private val HttpUrl.origin: String
-		get() = newBuilder().encodedPath("/").query(null).fragment(null).build().toString().removeSuffix("/")
+		get() =
+			newBuilder()
+				.encodedPath("/")
+				.query(null)
+				.fragment(null)
+				.build()
+				.toString()
+				.removeSuffix("/")
 
 	private val HttpUrl.authority: String
 		get() = origin.substringAfter("://")
@@ -125,76 +150,106 @@ object ExtensionSourceSettings {
 	}
 
 	private val uaMap = ConcurrentHashMap<String, String>()
-	private val UA_ARR = arrayOf(
-		UserAgents.CHROME_MOBILE,
-		UserAgents.CHROME_DESKTOP,
-		UserAgents.FIREFOX_MOBILE,
-		UserAgents.FIREFOX_DESKTOP,
-	)
+	private val UA_ARR =
+		arrayOf(
+			UserAgents.CHROME_MOBILE,
+			UserAgents.CHROME_DESKTOP,
+			UserAgents.FIREFOX_MOBILE,
+			UserAgents.FIREFOX_DESKTOP,
+		)
 
-	fun getUa(host: String): String? = uaMap[host]
-		?: uaMap[host.removePrefix("www.")]
-		?: uaMap.entries.firstOrNull { host.endsWith(".${it.key}") }?.value
+	fun getUa(host: String): String? =
+		uaMap[host]
+			?: uaMap[host.removePrefix("www.")]
+			?: uaMap.entries.firstOrNull { host.endsWith(".${it.key}") }?.value
 
-	fun setUa(host: String, ua: String?) {
+	fun setUa(
+		host: String,
+		ua: String?,
+	) {
 		val h = host.removePrefix("www.")
-		if (ua.isNullOrBlank()) { uaMap.remove(host); uaMap.remove(h) } else { uaMap[host] = ua; uaMap[h] = ua }
+		if (ua.isNullOrBlank()) {
+			uaMap.remove(host)
+			uaMap.remove(h)
+		} else {
+			uaMap[host] = ua
+			uaMap[h] = ua
+		}
 	}
 
-	fun refreshUa(ctx: Context, s: Manga) {
+	fun refreshUa(
+		ctx: Context,
+		s: Manga,
+	) {
 		val http = s.catalogueSource as? HttpSource ?: return
 		val sp = preferences(ctx, s)
 		val ua = sp.getString(KEY_USER_AGENT, null)?.trim()?.takeIf { it.isNotEmpty() }
-		val host = sp.getString(KEY_DEFAULT_BASE_URL, null)?.toHttpUrlOrNull()?.host
-			?: http.baseUrl.toHttpUrlOrNull()?.host ?: return
+		val host =
+			sp.getString(KEY_DEFAULT_BASE_URL, null)?.toHttpUrlOrNull()?.host
+				?: http.baseUrl.toHttpUrlOrNull()?.host ?: return
 		setUa(host, ua)
 		domain(sp)?.let { setUa(it.substringBefore(':'), ua) }
 	}
 
-	fun addUaToPref(screen: PreferenceScreen, source: Manga) {
+	fun addUaToPref(
+		screen: PreferenceScreen,
+		source: Manga,
+	) {
 		screen.findPreference<Preference>(KEY_USER_AGENT)?.let { screen.removePreference(it) }
 		val c = screen.context
 		val def = runCatching { WebSettings.getDefaultUserAgent(c) }.getOrDefault(UserAgents.CHROME_MOBILE)
 		// Call and add this UA option to source settings (from main app)
-		val p = runCatching {
-			(Class.forName(APP_PREF).getConstructor(Context::class.java).newInstance(c) as EditTextPreference)
-				.also { it.javaClass.getMethod("setEntries", Array<String>::class.java).invoke(it, UA_ARR) }
-		}.getOrElse { EditTextPreference(c) }.apply {
-			key = KEY_USER_AGENT
-			order = 6
-			isIconSpaceReserved = false
-			title = CommonHeaders.USER_AGENT
-			dialogTitle = CommonHeaders.USER_AGENT
-			val prov = runCatching {
-				Class.forName(DEF_PROVIDER).getConstructor(String::class.java).newInstance(def)
-			}.getOrNull()
-			val m = prov?.javaClass?.getMethod("provideSummary", EditTextPreference::class.java)
-			summaryProvider = Preference.SummaryProvider<EditTextPreference> {
-				(m?.invoke(prov, it) as? CharSequence) ?: it.text?.trim()?.ifEmpty { null } ?: "Default: $def"
-			}
-			setOnBindEditTextListener { it.inputType = EditorInfo.TYPE_CLASS_TEXT; it.hint = def }
-			setOnPreferenceChangeListener { _, v ->
-				val ua = (v as? String)?.trim()?.ifEmpty { null }
-				preferences(c, source).edit {
-					if (ua == null) remove(KEY_USER_AGENT) else putString(KEY_USER_AGENT, ua)
+		val p =
+			runCatching {
+				(Class.forName(APP_PREF).getConstructor(Context::class.java).newInstance(c) as EditTextPreference)
+					.also { it.javaClass.getMethod("setEntries", Array<String>::class.java).invoke(it, UA_ARR) }
+			}.getOrElse { EditTextPreference(c) }.apply {
+				key = KEY_USER_AGENT
+				order = 6
+				isIconSpaceReserved = false
+				title = CommonHeaders.USER_AGENT
+				dialogTitle = CommonHeaders.USER_AGENT
+				val prov =
+					runCatching {
+						Class.forName(DEF_PROVIDER).getConstructor(String::class.java).newInstance(def)
+					}.getOrNull()
+				val m = prov?.javaClass?.getMethod("provideSummary", EditTextPreference::class.java)
+				summaryProvider =
+					Preference.SummaryProvider<EditTextPreference> {
+						(m?.invoke(prov, it) as? CharSequence) ?: it.text?.trim()?.ifEmpty { null } ?: "Default: $def"
+					}
+				setOnBindEditTextListener {
+					it.inputType = EditorInfo.TYPE_CLASS_TEXT
+					it.hint = def
 				}
-				refreshUa(c, source)
-				true
+				setOnPreferenceChangeListener { _, v ->
+					val ua = (v as? String)?.trim()?.ifEmpty { null }
+					preferences(c, source).edit {
+						if (ua == null) remove(KEY_USER_AGENT) else putString(KEY_USER_AGENT, ua)
+					}
+					refreshUa(c, source)
+					true
+				}
 			}
-		}
 		screen.addPreference(p)
 	}
 }
 
 class TachiyomiDomainInterceptor : Interceptor {
-
 	override fun intercept(chain: Interceptor.Chain): Response {
 		val request = chain.request()
-		val domain = TachiyomiDomainOverrides.get(request.url.host)
-			?: return chain.proceed(request)
-		val replacement = "${request.url.scheme}://$domain".toHttpUrlOrNull()
-			?: return chain.proceed(request)
-		val newUrl = request.url.newBuilder().host(replacement.host).port(replacement.port).build()
+		val domain =
+			TachiyomiDomainOverrides.get(request.url.host)
+				?: return chain.proceed(request)
+		val replacement =
+			"${request.url.scheme}://$domain".toHttpUrlOrNull()
+				?: return chain.proceed(request)
+		val newUrl =
+			request.url
+				.newBuilder()
+				.host(replacement.host)
+				.port(replacement.port)
+				.build()
 		return chain.proceed(request.newBuilder().url(newUrl).build())
 	}
 }
@@ -202,7 +257,10 @@ class TachiyomiDomainInterceptor : Interceptor {
 private object TachiyomiDomainOverrides {
 	private val domains = ConcurrentHashMap<String, String>()
 
-	fun set(baseHost: String, domain: String?) {
+	fun set(
+		baseHost: String,
+		domain: String?,
+	) {
 		if (domain.isNullOrBlank()) {
 			domains.remove(baseHost)
 		} else {

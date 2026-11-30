@@ -21,22 +21,25 @@ class ExtensionNetworkHelper(
 	override val nonCloudflareClient: OkHttpClient
 		get() = client
 
-	override val client: OkHttpClient = baseClient.newBuilder().apply {
-		interceptors().clear()
-		networkInterceptors().clear()
-		callTimeout(2, TimeUnit.MINUTES)
-		cookieJar(androidCookieJar)
-		addInterceptor(UncaughtExceptionInterceptor())
-		addInterceptor(UserAgentInterceptor(::defaultUserAgentProvider))
-		addInterceptor(TachiyomiDomainInterceptor())
-		baseClient.interceptors
-			.filterNot { it.javaClass.simpleName in skipInterceptors }
-			.forEach(::addInterceptor)
-		addInterceptor(CloudflareInterceptor(context, androidCookieJar, ::defaultUserAgentProvider))
-		baseClient.networkInterceptors
-			.filterNot { it.javaClass.simpleName == "CacheLimitInterceptor" }
-			.forEach(::addNetworkInterceptor)
-	}.build()
+	override val client: OkHttpClient =
+		baseClient
+			.newBuilder()
+			.apply {
+				interceptors().clear()
+				networkInterceptors().clear()
+				callTimeout(2, TimeUnit.MINUTES)
+				cookieJar(androidCookieJar)
+				addInterceptor(UncaughtExceptionInterceptor())
+				addInterceptor(UserAgentInterceptor(::defaultUserAgentProvider))
+				addInterceptor(TachiyomiDomainInterceptor())
+				baseClient.interceptors
+					.filterNot { it.javaClass.simpleName in skipInterceptors }
+					.forEach(::addInterceptor)
+				addInterceptor(CloudflareInterceptor(context, androidCookieJar, ::defaultUserAgentProvider))
+				baseClient.networkInterceptors
+					.filterNot { it.javaClass.simpleName == "CacheLimitInterceptor" }
+					.forEach(::addNetworkInterceptor)
+			}.build()
 
 	@Deprecated("The regular client handles Cloudflare by default")
 	override val cloudflareClient: OkHttpClient
@@ -45,11 +48,12 @@ class ExtensionNetworkHelper(
 	override fun defaultUserAgentProvider(): String = userAgentProvider()
 
 	private companion object {
-		val skipInterceptors = setOf(
-			"GZipInterceptor",
-			"CloudFlareInterceptor",
-			"RateLimitInterceptor",
-			"CommonHeadersInterceptor",
-		)
+		val skipInterceptors =
+			setOf(
+				"GZipInterceptor",
+				"CloudFlareInterceptor",
+				"RateLimitInterceptor",
+				"CommonHeadersInterceptor",
+			)
 	}
 }

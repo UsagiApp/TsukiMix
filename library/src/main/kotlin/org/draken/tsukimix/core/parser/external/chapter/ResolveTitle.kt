@@ -1,5 +1,7 @@
 package org.draken.tsukimix.core.parser.external.chapter
 
+import java.util.Locale
+
 /**
  * Verbatim port of Mihon's ResolveTitle (mihon/domain/.../ResolveTitle.kt). Used by the
  * Mihon compat layer to derive a chapter number from the chapter name when the extension didn't
@@ -8,7 +10,6 @@ package org.draken.tsukimix.core.parser.external.chapter
  * -R> = regex conversion.
  */
 object ResolveTitle {
-
 	private const val NUMBER_PATTERN = """([0-9]+)(\.[0-9]+)?(\.?[a-z]+)?"""
 
 	/**
@@ -45,22 +46,26 @@ object ResolveTitle {
 		}
 
 		// Get chapter title with lower case
-		val cleanChapterName = chapterName.lowercase()
-			// Remove manga title from chapter title.
-			.replace(mangaTitle.lowercase(), "").trim()
-			// Remove comma's or hyphens.
-			.replace(',', '.')
-			.replace('-', '.')
-			// Remove unwanted white spaces.
-			.replace(unwantedWhiteSpace, "")
+		val cleanChapterName =
+			chapterName
+				.lowercase(Locale.ROOT)
+				// Remove manga title from chapter title.
+				.replace(mangaTitle.lowercase(Locale.ROOT), "")
+				.trim()
+				// Remove comma's or hyphens.
+				.replace(',', '.')
+				.replace('-', '.')
+				// Remove unwanted white spaces.
+				.replace(unwantedWhiteSpace, "")
 
-		val numberMatch = number.findAll(cleanChapterName)
+		val matches = number.findAll(cleanChapterName).take(2).toList()
 
 		when {
-			numberMatch.none() -> {
+			matches.isEmpty() -> {
 				return chapterNumber ?: -1.0
 			}
-			numberMatch.count() > 1 -> {
+
+			matches.size > 1 -> {
 				// Remove unwanted tags.
 				unwanted.replace(cleanChapterName, "").let { name ->
 					// Check base case ch.xx
@@ -73,7 +78,7 @@ object ResolveTitle {
 		}
 
 		// return the first number encountered
-		return getChapterNumberFromMatch(numberMatch.first())
+		return getChapterNumberFromMatch(matches.first())
 	}
 
 	/**
@@ -97,7 +102,10 @@ object ResolveTitle {
 	 * @param alpha alpha value of regex
 	 * @return decimal/alpha float value
 	 */
-	private fun checkForDecimal(decimal: String?, alpha: String?): Double {
+	private fun checkForDecimal(
+		decimal: String?,
+		alpha: String?,
+	): Double {
 		if (!decimal.isNullOrEmpty()) {
 			return decimal.toDouble()
 		}

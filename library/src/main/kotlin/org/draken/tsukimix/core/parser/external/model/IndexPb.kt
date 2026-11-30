@@ -65,8 +65,15 @@ data class SourcePb(
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 enum class ContentWarningPb {
-	@ProtoNumber(0) CONTENT_WARNING_UNSPECIFIED,
-	@ProtoNumber(1) CONTENT_WARNING_SAFE,
-	@ProtoNumber(2) CONTENT_WARNING_MIXED,
-	@ProtoNumber(3) CONTENT_WARNING_NSFW,
+	@ProtoNumber(0)
+	CONTENT_WARNING_UNSPECIFIED,
+
+	@ProtoNumber(1)
+	CONTENT_WARNING_SAFE,
+
+	@ProtoNumber(2)
+	CONTENT_WARNING_MIXED,
+
+	@ProtoNumber(3)
+	CONTENT_WARNING_NSFW,
 }

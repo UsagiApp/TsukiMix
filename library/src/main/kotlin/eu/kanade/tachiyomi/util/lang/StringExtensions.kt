@@ -4,23 +4,29 @@ import androidx.core.text.parseAsHtml
 import java.nio.charset.StandardCharsets
 import kotlin.math.floor
 
-fun String.chop(count: Int, replacement: String = "…"): String {
-	return if (length > count) {
+fun String.chop(
+	count: Int,
+	replacement: String = "…",
+): String =
+	if (length > count) {
 		take(count - replacement.length) + replacement
 	} else {
 		this
 	}
-}
 
-fun String.truncateCenter(count: Int, replacement: String = "..."): String {
+fun String.truncateCenter(
+	count: Int,
+	replacement: String = "...",
+): String {
 	if (length <= count) return this
 	val pieceLength = floor((count - replacement.length).div(2.0)).toInt()
 	return "${take(pieceLength)}$replacement${takeLast(pieceLength)}"
 }
 
-fun String.compareToCaseInsensitiveNaturalOrder(other: String): Int {
-	return compareValuesBy(this, other, { it.lowercase() }, { it })
-}
+fun String.compareToCaseInsensitiveNaturalOrder(other: String): Int =
+	compareValuesBy(this, other, {
+		it.lowercase()
+	}, { it })
 
 fun String.byteSize(): Int = toByteArray(StandardCharsets.UTF_8).size
 

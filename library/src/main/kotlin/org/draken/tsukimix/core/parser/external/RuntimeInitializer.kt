@@ -1,9 +1,9 @@
-@file:Suppress("unused")
-
 package org.draken.tsukimix.core.parser.external
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import tsuki.util.runCatchingCancellable
 import java.util.concurrent.atomic.AtomicBoolean
 
 class RuntimeInitializer(
@@ -15,8 +15,13 @@ class RuntimeInitializer(
 
 	suspend fun initialize() {
 		if (!isStarted.compareAndSet(false, true)) return
-		withContext(Dispatchers.IO) {
-			runCatching { extRuntime().ensureReady() }
+		try {
+			withContext(Dispatchers.Default) {
+				runCatchingCancellable { extRuntime().ensureReady() }
+			}
+		} catch (e: CancellationException) {
+			isStarted.set(false)
+			throw e
 		}
 	}
 }

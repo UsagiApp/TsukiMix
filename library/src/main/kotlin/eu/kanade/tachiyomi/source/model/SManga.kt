@@ -20,22 +20,27 @@ interface SManga : Serializable {
 
 	fun getGenres(): List<String>? {
 		if (genre.isNullOrBlank()) return null
-		return genre?.split(", ")?.map { it.trim() }?.filterNot { it.isBlank() }?.distinct()
+		return genre
+			?.split(", ")
+			?.map { it.trim() }
+			?.filterNot { it.isBlank() }
+			?.distinct()
 	}
 
-	fun copy() = create().also {
-		it.url = url
-		it.title = title
-		it.artist = artist
-		it.author = author
-		it.description = description
-		it.genre = genre
-		it.status = status
-		it.thumbnail_url = thumbnail_url
-		it.update_strategy = update_strategy
-		it.initialized = initialized
-		it.memo = memo
-	}
+	fun copy() =
+		create().also {
+			it.url = url
+			it.title = title
+			it.artist = artist
+			it.author = author
+			it.description = description
+			it.genre = genre
+			it.status = status
+			it.thumbnail_url = thumbnail_url
+			it.update_strategy = update_strategy
+			it.initialized = initialized
+			it.memo = memo
+		}
 
 	companion object {
 		const val UNKNOWN = 0
@@ -45,6 +50,7 @@ interface SManga : Serializable {
 		const val PUBLISHING_FINISHED = 4
 		const val CANCELLED = 5
 		const val ON_HIATUS = 6
+
 		fun create(): SManga = SMangaImpl()
 	}
 }

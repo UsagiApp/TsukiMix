@@ -15,11 +15,13 @@ import tachiyomi.core.common.util.lang.awaitSingle
 
 interface CatalogueSource : Source {
 	override val lang: String
+
 	// Komikku-compatible members are part of Keiyoushi's compile-time stubs. Keep them as a
 	// harmless superset even though upstream Mihon does not consume them directly.
 	val supportsRelatedMangas: Boolean get() = false
 	val disableRelatedMangasBySearch: Boolean get() = false
 	val disableRelatedMangas: Boolean get() = false
+
 	suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> =
 		throw UnsupportedOperationException("Stub! Have no idea!")
 
@@ -38,13 +40,14 @@ interface CatalogueSource : Source {
 		chapters: List<SChapter>,
 		fetchDetails: Boolean,
 		fetchChapters: Boolean,
-	): SMangaUpdate = supervisorScope {
-		// Mihon fetches details and chapters concurrently; this is both ABI behavior and a hot-path
-		// performance requirement for legacy Rx-only extensions.
-		val asyncManga = if (fetchDetails) async { getMangaDetails(manga) } else null
-		val asyncChapters = if (fetchChapters) async { getChapterList(manga) } else null
-		SMangaUpdate(asyncManga?.await() ?: manga, asyncChapters?.await() ?: chapters)
-	}
+	): SMangaUpdate =
+		supervisorScope {
+			// Mihon fetches details and chapters concurrently; this is both ABI behavior and a hot-path
+			// performance requirement for legacy Rx-only extensions.
+			val asyncManga = if (fetchDetails) async { getMangaDetails(manga) } else null
+			val asyncChapters = if (fetchChapters) async { getChapterList(manga) } else null
+			SMangaUpdate(asyncManga?.await() ?: manga, asyncChapters?.await() ?: chapters)
+		}
 
 	override suspend fun getPageList(chapter: SChapter): List<Page> = fetchPageList(chapter).awaitSingle()
 
@@ -52,8 +55,11 @@ interface CatalogueSource : Source {
 	fun fetchPopularManga(page: Int): Observable<MangasPage> = throw UnsupportedOperationException("Stub! Have no idea!")
 
 	@Deprecated("Use the suspend API instead", ReplaceWith("getSearchManga"))
-	fun fetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> =
-		throw UnsupportedOperationException("Stub! Have no idea!")
+	fun fetchSearchManga(
+		page: Int,
+		query: String,
+		filters: FilterList,
+	): Observable<MangasPage> = throw UnsupportedOperationException("Stub! Have no idea!")
 
 	@Deprecated("Use the suspend API instead", ReplaceWith("getLatestUpdates"))
 	fun fetchLatestUpdates(page: Int): Observable<MangasPage> = throw UnsupportedOperationException("Stub! Have no idea!")

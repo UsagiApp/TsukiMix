@@ -15,7 +15,6 @@ import org.json.JSONTokener
 class JavaScriptEngine internal constructor(
 	private val evaluator: (suspend (String) -> String?)? = null,
 ) {
-
 	constructor(context: Context) : this(null)
 
 	suspend fun <T> evaluate(script: String): T {

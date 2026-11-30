@@ -18,16 +18,26 @@ interface Source {
 	val name: String
 	val lang: String get() = ""
 	val supportsLatest: Boolean
+
 	fun getFilterList(): FilterList = FilterList()
+
 	suspend fun getPopularManga(page: Int): MangasPage
+
 	suspend fun getLatestUpdates(page: Int): MangasPage
-	suspend fun getSearchManga(page: Int, query: String, filters: FilterList): MangasPage
+
+	suspend fun getSearchManga(
+		page: Int,
+		query: String,
+		filters: FilterList,
+	): MangasPage
+
 	suspend fun getMangaUpdate(
 		manga: SManga,
 		chapters: List<SChapter>,
 		fetchDetails: Boolean,
 		fetchChapters: Boolean,
 	): SMangaUpdate
+
 	suspend fun getPageList(chapter: SChapter): List<Page>
 
 	@Suppress("DEPRECATION")
@@ -42,8 +52,10 @@ interface Source {
 	fun fetchMangaDetails(manga: SManga): Observable<SManga> = throw UnsupportedOperationException("Stub! Have no idea!")
 
 	@Deprecated("Use the combined suspend API instead", ReplaceWith("getMangaUpdate"))
-	fun fetchChapterList(manga: SManga): Observable<List<SChapter>> = throw UnsupportedOperationException("Stub! Have no idea!")
+	fun fetchChapterList(manga: SManga): Observable<List<SChapter>> =
+		throw UnsupportedOperationException("Stub! Have no idea!")
 
 	@Deprecated("Use the suspend API instead", ReplaceWith("getPageList"))
-	fun fetchPageList(chapter: SChapter): Observable<List<Page>> = throw UnsupportedOperationException("Stub! Have no idea!")
+	fun fetchPageList(chapter: SChapter): Observable<List<Page>> =
+		throw UnsupportedOperationException("Stub! Have no idea!")
 }

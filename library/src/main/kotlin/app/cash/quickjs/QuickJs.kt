@@ -20,14 +20,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 class QuickJs private constructor(
 	private val context: Context,
 ) : Closeable {
-
 	private val isClosed = AtomicBoolean(false)
 	private val handler = Handler(Looper.getMainLooper())
 	private var webView: WebView? = null
 
 	@Throws(QuickJsException::class)
 	@JvmOverloads
-	fun evaluate(script: String, fileName: String = "?"): Any? {
+	fun evaluate(
+		script: String,
+		fileName: String = "?",
+	): Any? {
 		if (isClosed.get()) {
 			throw QuickJsException("QuickJs is closed")
 		}
@@ -70,7 +72,10 @@ class QuickJs private constructor(
 	}
 
 	@JvmOverloads
-	fun compile(source: String, fileName: String = "?"): ByteArray {
+	fun compile(
+		source: String,
+		fileName: String = "?",
+	): ByteArray {
 		if (isClosed.get()) {
 			throw QuickJsException("QuickJs is closed")
 		}
@@ -104,10 +109,11 @@ class QuickJs private constructor(
 		if (existing != null) {
 			return existing
 		}
-		val wv = WebView(context.applicationContext ?: context).apply {
-			settings.javaScriptEnabled = true
-			settings.domStorageEnabled = true
-		}
+		val wv =
+			WebView(context.applicationContext ?: context).apply {
+				settings.javaScriptEnabled = true
+				settings.domStorageEnabled = true
+			}
 		webView = wv
 		return wv
 	}
@@ -122,14 +128,18 @@ class QuickJs private constructor(
 		}.getOrElse { rawResult }
 	}
 
-	private fun convertJsonValue(value: Any?): Any? {
-		return when (value) {
-			null, JSONObject.NULL -> null
+	private fun convertJsonValue(value: Any?): Any? =
+		when (value) {
+			null, JSONObject.NULL -> {
+				null
+			}
+
 			is JSONArray -> {
 				Array(value.length()) { i ->
 					convertJsonValue(value.opt(i))
 				}
 			}
+
 			is JSONObject -> {
 				val map = LinkedHashMap<String, Any?>()
 				val keys = value.keys()
@@ -139,9 +149,11 @@ class QuickJs private constructor(
 				}
 				map
 			}
-			else -> value
+
+			else -> {
+				value
+			}
 		}
-	}
 
 	companion object {
 		private const val DEFAULT_TIMEOUT_SECONDS = 30L
@@ -156,20 +168,20 @@ class QuickJs private constructor(
 
 		@JvmStatic
 		fun create(): QuickJs {
-			val ctx = appContext
-				?: runCatching { Injekt.get<Context>() }.getOrNull()
-				?: runCatching { Injekt.get<android.app.Application>() }.getOrNull()
-				?: findApplicationContext()
-				?: throw QuickJsException("Unable to initialize QuickJs: Context is not available")
+			val ctx =
+				appContext
+					?: runCatching { Injekt.get<Context>() }.getOrNull()
+					?: runCatching { Injekt.get<android.app.Application>() }.getOrNull()
+					?: findApplicationContext()
+					?: throw QuickJsException("Unable to initialize QuickJs: Context is not available")
 			return QuickJs(ctx)
 		}
 
 		@SuppressLint("PrivateApi")
-		private fun findApplicationContext(): Context? {
-			return runCatching {
+		private fun findApplicationContext(): Context? =
+			runCatching {
 				val at = Class.forName("android.app.ActivityThread")
 				at.getMethod("currentApplication").invoke(null) as? Context
 			}.getOrNull()
-		}
 	}
 }
